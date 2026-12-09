@@ -1,0 +1,4 @@
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+CREATE EXTENSION IF NOT EXISTS "postgis";
+
+ALTER DATABASE tripsphere SET timezone TO 'UTC';
