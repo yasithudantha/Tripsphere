@@ -1,1 +1,84 @@
-"# TripSphere Docker Compose Configuration (Populated in Sprint S02)" 
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: tripsphere-postgres
+    profiles: ["core"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tripsphere}
+      POSTGRES_USER: ${POSTGRES_USER:-tripsphere_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local-db-password}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - tripsphere_pgdata:/var/lib/postgresql/data
+      - ./infra/docker/postgres/init-extensions.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tripsphere_user} -d ${POSTGRES_DB:-tripsphere}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: tripsphere-redis
+    profiles: ["core"]
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - tripsphere_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  firestore-emulator:
+    image: node:20-alpine
+    container_name: tripsphere-firestore
+    profiles: ["core"]
+    working_dir: /app
+    command: >
+      sh -c "npm install -g firebase-tools &&
+      firebase emulators:start --only firestore --project tripsphere-local-demo --host 0.0.0.0 --port 8080"
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  api:
+    build:
+      context: ./apps/api
+    container_name: tripsphere-api
+    profiles: ["core"]
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      REDIS_URL: redis://redis:6379/0
+      FIRESTORE_EMULATOR_HOST: firestore-emulator:8080
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./apps/api:/app
+      - ./uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./apps/web
+    container_name: tripsphere-web
+    profiles: ["core"]
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./apps/web:/app
+      - /app/node_modules
+    depends_on:
+      - api
+
+volumes:
+  tripsphere_pgdata:
+  tripsphere_redis:
