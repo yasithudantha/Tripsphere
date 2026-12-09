@@ -25,6 +25,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {user ? (
             <>
               <Link to="/trips" style={{ color: "var(--accent)", textDecoration: "none" }}>My Trips</Link>
+              <Link to="/explore" style={{ color: "var(--accent)", textDecoration: "none" }}>Explore &amp; Compare</Link>
               <Link to="/profile" style={{ color: "var(--text)", textDecoration: "none" }}>Profile ({user.full_name})</Link>
               <button
                 type="button"
@@ -44,11 +45,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </a>
         </nav>
       </header>
-      <main id="main-content" tabIndex={-1} style={{ maxWidth: "960px", margin: "2rem auto", padding: "0 1.5rem" }}>
+      <main id="main-content" tabIndex={-1} style={{ maxWidth: "1020px", margin: "2rem auto", padding: "0 1.5rem" }}>
         {children}
       </main>
       <footer style={{ borderTop: "1px solid var(--border)", padding: "1rem 2rem", color: "var(--muted)", fontSize: "0.85rem", textAlign: "center" }}>
-        TripSphere Local Core Baseline • All times UTC/IANA • Synthetic & Attributed Open Data
+        TripSphere Local Core Baseline • All times UTC/IANA • Synthetic &amp; Attributed Open Data
       </footer>
     </div>
   );
