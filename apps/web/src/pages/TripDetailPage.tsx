@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiFetch } from "../api/client";
+import { BudgetPanel } from "../components/BudgetPanel";
+import { ItineraryPanel } from "../components/ItineraryPanel";
 import { useAuth } from "../context/AuthContext";
 import { TripSummary } from "./TripsPage";
 
@@ -14,6 +16,8 @@ interface TripMemberItem {
   shared_preferences: { id: string; category: string; preference_key: string; preference_value: string }[];
 }
 
+type ActiveTab = "itinerary" | "budget" | "members";
+
 export function TripDetailPage() {
   const { tripId } = useParams<{ tripId: string }>();
   const { user } = useAuth();
@@ -22,6 +26,8 @@ export function TripDetailPage() {
   const [members, setMembers] = useState<TripMemberItem[]>([]);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("PARTICIPANT");
+  const [activeTab, setActiveTab] = useState<ActiveTab>("itinerary");
+  const [budgetRefreshKey, setBudgetRefreshKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const loadTrip = useCallback(async () => {
@@ -78,7 +84,6 @@ export function TripDetailPage() {
       const list = await apiFetch<TripSummary[]>("/api/v1/trips/");
       const current = list.find((item) => item.id === tripId);
       if (!current) return;
-      // Fetch membership ID via direct PATCH on members list after accepting
       const res = await fetch(`/api/v1/trips/${tripId}/`, {
         headers: { Authorization: `Bearer ${localStorage.getItem("tripsphere_access_token")}` },
       });
@@ -100,6 +105,10 @@ export function TripDetailPage() {
     );
   }
 
+  const canEdit =
+    trip.my_invite_status === "ACCEPTED" &&
+    (trip.my_role === "ORGANISER" || trip.my_role === "EDITOR" || trip.my_role === "CO_ORGANISER");
+
   return (
     <div style={{ display: "grid", gap: "1.5rem" }}>
       <div>
@@ -111,7 +120,7 @@ export function TripDetailPage() {
           <div>
             <h1 id="trip-title" style={{ marginTop: 0, marginBottom: "0.35rem" }}>{trip.title}</h1>
             <p style={{ margin: 0, color: "var(--muted)" }}>
-              {trip.start_date} to {trip.end_date} • Party of {trip.party_size} • Budget: <strong>{trip.base_currency} {trip.budget_cap}</strong>
+              {trip.start_date} to {trip.end_date} • Party of {trip.party_size} • Base Currency: <strong>{trip.base_currency}</strong>
             </p>
           </div>
           <span style={{ padding: "0.3rem 0.75rem", borderRadius: "999px", border: "1px solid var(--accent)", color: "var(--accent)", fontWeight: 700 }}>
@@ -155,49 +164,104 @@ export function TripDetailPage() {
       </section>
 
       {trip.my_invite_status === "ACCEPTED" && (
-        <section aria-labelledby="members-heading" style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "12px", padding: "1.5rem" }}>
-          <h2 id="members-heading" style={{ marginTop: 0 }}>Group Members & Shared Preferences</h2>
+        <>
+          <nav aria-label="Trip workspace tabs" style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
+            {(
+              [
+                { id: "itinerary", label: "Itinerary & Schedule Validator" },
+                { id: "budget", label: "Multi-Currency Budget Ledger" },
+                { id: "members", label: `Group Members (${members.length})` },
+              ] as { id: ActiveTab; label: string }[]
+            ).map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  style={{
+                    padding: "0.55rem 1.05rem",
+                    borderRadius: "8px",
+                    border: active ? "1px solid var(--accent)" : "1px solid var(--border)",
+                    background: active ? "var(--accent)" : "var(--surface)",
+                    color: active ? "#000" : "var(--text)",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </nav>
 
-          {trip.my_role === "ORGANISER" && (
-            <form onSubmit={inviteMember} style={{ display: "flex", gap: "0.65rem", flexWrap: "wrap", marginBottom: "1.25rem" }}>
-              <input
-                type="email"
-                required
-                placeholder="Teammate email (e.g., nayanathara.demo@tripsphere.local)"
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                style={{ flex: 1, minWidth: "240px", padding: "0.55rem 0.7rem", borderRadius: "6px", border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)" }}
-              />
-              <select aria-label="Role" value={inviteRole} onChange={(e) => setInviteRole(e.target.value)} style={{ padding: "0.55rem", borderRadius: "6px", border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)" }}>
-                <option value="PARTICIPANT">PARTICIPANT</option>
-                <option value="ORGANISER">ORGANISER</option>
-              </select>
-              <button type="submit" style={{ padding: "0.55rem 1rem", borderRadius: "6px", border: "none", background: "var(--accent)", color: "#000", fontWeight: 700, cursor: "pointer" }}>
-                Invite Member
-              </button>
-            </form>
+          {activeTab === "itinerary" && (
+            <ItineraryPanel
+              tripId={trip.id}
+              startDate={trip.start_date}
+              endDate={trip.end_date}
+              baseCurrency={trip.base_currency}
+              canEdit={canEdit}
+              onItineraryChanged={() => setBudgetRefreshKey((k) => k + 1)}
+            />
           )}
 
-          <div style={{ display: "grid", gap: "0.75rem" }}>
-            {members.map((m) => (
-              <div key={m.id} style={{ border: "1px solid var(--border)", borderRadius: "8px", padding: "0.85rem" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem" }}>
-                  <strong>{m.full_name} ({m.email})</strong>
-                  <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>{m.member_role} • {m.invite_status}</span>
-                </div>
-                {m.shared_preferences.length > 0 ? (
-                  <p style={{ margin: "0.4rem 0 0", fontSize: "0.88rem", color: "var(--accent)" }}>
-                    Shared Preferences: {m.shared_preferences.map((sp) => `${sp.preference_key}: ${sp.preference_value}`).join(" | ")}
-                  </p>
-                ) : (
-                  <p style={{ margin: "0.4rem 0 0", fontSize: "0.85rem", color: "var(--muted)" }}>
-                    No shared preferences listed (private preferences remain hidden).
-                  </p>
-                )}
+          {activeTab === "budget" && (
+            <BudgetPanel
+              tripId={trip.id}
+              defaultDate={trip.start_date}
+              baseCurrency={trip.base_currency}
+              canEdit={canEdit}
+              refreshSignal={budgetRefreshKey}
+            />
+          )}
+
+          {activeTab === "members" && (
+            <section aria-labelledby="members-heading" style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "12px", padding: "1.5rem" }}>
+              <h2 id="members-heading" style={{ marginTop: 0 }}>Group Members & Shared Preferences</h2>
+
+              {trip.my_role === "ORGANISER" && (
+                <form onSubmit={inviteMember} style={{ display: "flex", gap: "0.65rem", flexWrap: "wrap", marginBottom: "1.25rem" }}>
+                  <input
+                    type="email"
+                    required
+                    placeholder="Teammate email (e.g., nayanathara.demo@tripsphere.local)"
+                    value={inviteEmail}
+                    onChange={(e) => setInviteEmail(e.target.value)}
+                    style={{ flex: 1, minWidth: "240px", padding: "0.55rem 0.7rem", borderRadius: "6px", border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)" }}
+                  />
+                  <select aria-label="Role" value={inviteRole} onChange={(e) => setInviteRole(e.target.value)} style={{ padding: "0.55rem", borderRadius: "6px", border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)" }}>
+                    <option value="PARTICIPANT">PARTICIPANT</option>
+                    <option value="ORGANISER">ORGANISER</option>
+                  </select>
+                  <button type="submit" style={{ padding: "0.55rem 1rem", borderRadius: "6px", border: "none", background: "var(--accent)", color: "#000", fontWeight: 700, cursor: "pointer" }}>
+                    Invite Member
+                  </button>
+                </form>
+              )}
+
+              <div style={{ display: "grid", gap: "0.75rem" }}>
+                {members.map((m) => (
+                  <div key={m.id} style={{ border: "1px solid var(--border)", borderRadius: "8px", padding: "0.85rem" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem" }}>
+                      <strong>{m.full_name} ({m.email})</strong>
+                      <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>{m.member_role} • {m.invite_status}</span>
+                    </div>
+                    {m.shared_preferences.length > 0 ? (
+                      <p style={{ margin: "0.4rem 0 0", fontSize: "0.88rem", color: "var(--accent)" }}>
+                        Shared Preferences: {m.shared_preferences.map((sp) => `${sp.preference_key}: ${sp.preference_value}`).join(" | ")}
+                      </p>
+                    ) : (
+                      <p style={{ margin: "0.4rem 0 0", fontSize: "0.85rem", color: "var(--muted)" }}>
+                        No shared preferences listed (private preferences remain hidden).
+                      </p>
+                    )}
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </section>
+            </section>
+          )}
+        </>
       )}
     </div>
   );

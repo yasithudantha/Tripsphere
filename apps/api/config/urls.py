@@ -13,4 +13,6 @@ urlpatterns = [
     path("api/v1/", include("trips.urls")),
     path("api/v1/", include("destinations.urls")),
     path("api/v1/", include("suppliers.urls")),
+    path("api/v1/", include("itineraries.urls")),
+    path("api/v1/", include("budgets.urls")),
 ]
