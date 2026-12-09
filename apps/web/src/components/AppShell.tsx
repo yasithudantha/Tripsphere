@@ -1,10 +1,31 @@
-import React from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [unreadAlerts, setUnreadAlerts] = useState<number>(0);
+
+  useEffect(() => {
+    let active = true;
+    if (!user) {
+      setUnreadAlerts(0);
+      return;
+    }
+    apiFetch<{ unread_count: number }>("/api/v1/notifications/?unread_only=true")
+      .then((res) => {
+        if (active) setUnreadAlerts(res.unread_count ?? 0);
+      })
+      .catch(() => {
+        if (active) setUnreadAlerts(0);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, location.pathname]);
 
   const handleLogout = async () => {
     await logout();
@@ -26,6 +47,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <>
               <Link to="/trips" style={{ color: "var(--accent)", textDecoration: "none" }}>My Trips</Link>
               <Link to="/explore" style={{ color: "var(--accent)", textDecoration: "none" }}>Explore &amp; Compare</Link>
+              <Link to="/alerts" style={{ color: "var(--accent)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
+                Alerts
+                {unreadAlerts > 0 && (
+                  <span
+                    aria-label={`${unreadAlerts} unread alerts`}
+                    style={{
+                      padding: "0.1rem 0.45rem",
+                      borderRadius: "999px",
+                      background: "var(--warn)",
+                      color: "#000",
+                      fontSize: "0.75rem",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {unreadAlerts}
+                  </span>
+                )}
+              </Link>
               <Link to="/profile" style={{ color: "var(--text)", textDecoration: "none" }}>Profile ({user.full_name})</Link>
               <button
                 type="button"

@@ -6,6 +6,7 @@ import { ProfilePage } from "./pages/ProfilePage";
 import { TripsPage } from "./pages/TripsPage";
 import { TripDetailPage } from "./pages/TripDetailPage";
 import { ExploreComparePage } from "./pages/ExploreComparePage";
+import { AlertsPage } from "./pages/AlertsPage";
 
 export default function App() {
   return (
@@ -17,6 +18,7 @@ export default function App() {
         <Route path="/trips" element={<TripsPage />} />
         <Route path="/trips/:tripId" element={<TripDetailPage />} />
         <Route path="/explore" element={<ExploreComparePage />} />
+        <Route path="/alerts" element={<AlertsPage />} />
       </Routes>
     </AppShell>
   );

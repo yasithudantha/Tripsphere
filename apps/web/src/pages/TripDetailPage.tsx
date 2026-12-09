@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiFetch } from "../api/client";
+import { BookingWalletPanel } from "../components/BookingWalletPanel";
 import { BudgetPanel } from "../components/BudgetPanel";
 import { ItineraryPanel } from "../components/ItineraryPanel";
 import { useAuth } from "../context/AuthContext";
@@ -16,7 +17,7 @@ interface TripMemberItem {
   shared_preferences: { id: string; category: string; preference_key: string; preference_value: string }[];
 }
 
-type ActiveTab = "itinerary" | "budget" | "members";
+type ActiveTab = "itinerary" | "bookings" | "budget" | "members";
 
 export function TripDetailPage() {
   const { tripId } = useParams<{ tripId: string }>();
@@ -169,6 +170,7 @@ export function TripDetailPage() {
             {(
               [
                 { id: "itinerary", label: "Itinerary & Schedule Validator" },
+                { id: "bookings", label: "Booking Wallet & Calendar" },
                 { id: "budget", label: "Multi-Currency Budget Ledger" },
                 { id: "members", label: `Group Members (${members.length})` },
               ] as { id: ActiveTab; label: string }[]
@@ -203,6 +205,16 @@ export function TripDetailPage() {
               baseCurrency={trip.base_currency}
               canEdit={canEdit}
               onItineraryChanged={() => setBudgetRefreshKey((k) => k + 1)}
+            />
+          )}
+
+          {activeTab === "bookings" && (
+            <BookingWalletPanel
+              tripId={trip.id}
+              startDate={trip.start_date}
+              baseCurrency={trip.base_currency}
+              canEdit={canEdit}
+              onBookingChanged={() => setBudgetRefreshKey((k) => k + 1)}
             />
           )}
 

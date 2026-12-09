@@ -15,4 +15,6 @@ urlpatterns = [
     path("api/v1/", include("suppliers.urls")),
     path("api/v1/", include("itineraries.urls")),
     path("api/v1/", include("budgets.urls")),
+    path("api/v1/", include("bookings.urls")),
+    path("api/v1/", include("notifications.urls")),
 ]
