@@ -28,6 +28,8 @@ INSTALLED_APPS = [
     "trips",
     "destinations",
     "suppliers",
+    "itineraries",
+    "budgets",
 ]
 
 AUTH_USER_MODEL = "accounts.UserAccount"
