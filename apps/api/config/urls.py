@@ -1,5 +1,5 @@
 from django.contrib import admin
-from django.urls import path
+from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from core.views import HealthView, ReadinessView
 
@@ -9,4 +9,6 @@ urlpatterns = [
     path("readyz", ReadinessView.as_view(), name="readyz"),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
+    path("api/v1/", include("accounts.urls")),
+    path("api/v1/", include("trips.urls")),
 ]
